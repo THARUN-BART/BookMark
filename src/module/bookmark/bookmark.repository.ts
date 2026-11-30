@@ -274,6 +274,85 @@ class BookmarkRepository {
       where: { email },
     });
   }
+
+  // 📊 15. DASHBOARD STATS (Aggregations in parallel)
+  async fetchStats(userId: string) {
+    const [
+      totalBookmarks,
+      favoritesCount,
+      archivedCount,
+      trashCount,
+      publicCount,
+      foldersCount,
+      tagsCount,
+      topTags,
+    ] = await Promise.all([
+      prisma.bookmark.count({ where: { userId, deletedAt: null } }),
+      prisma.bookmark.count({ where: { userId, deletedAt: null, isFavorite: true } }),
+      prisma.bookmark.count({ where: { userId, deletedAt: null, isArchived: true } }),
+      prisma.bookmark.count({ where: { userId, deletedAt: { not: null } } }),
+      prisma.bookmark.count({ where: { userId, deletedAt: null, isPublic: true } }),
+      prisma.folder.count({ where: { userId } }),
+      prisma.tag.count({ where: { userId } }),
+      prisma.tag.findMany({
+        where: { userId },
+        select: {
+          id: true,
+          name: true,
+          _count: { select: { bookmarks: true } },
+        },
+        orderBy: { bookmarks: { _count: "desc" } },
+        take: 5,
+      }),
+    ]);
+
+    return {
+      totalBookmarks,
+      favoritesCount,
+      archivedCount,
+      trashCount,
+      publicCount,
+      foldersCount,
+      tagsCount,
+      topTags: topTags.map((t) => ({
+        id: t.id,
+        name: t.name,
+        count: t._count.bookmarks,
+      })),
+    };
+  }
+
+  // 📤 16. EXPORT ALL ACTIVE BOOKMARKS
+  async fetchAllForExport(userId: string) {
+    return prisma.bookmark.findMany({
+      where: { userId, deletedAt: null },
+      select: {
+        title: true,
+        url: true,
+        description: true,
+        isFavorite: true,
+        createdAt: true,
+        folder: { select: { name: true } },
+        tags: { select: { name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  // 📥 17. BULK IMPORT BOOKMARKS
+  async bulkCreateBookmarks(
+    userId: string,
+    items: Array<{ url: string; title: string; description?: string }>
+  ) {
+    return prisma.bookmark.createMany({
+      data: items.map((item) => ({
+        userId,
+        url: item.url,
+        title: item.title,
+        description: item.description,
+      })),
+    });
+  }
 }
 
 export const bookmarkRepo = new BookmarkRepository();

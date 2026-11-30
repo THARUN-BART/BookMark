@@ -30,6 +30,8 @@ model User {
 model Folder {
   id        String     @id @default(uuid())
   name      String
+  isPublic  Boolean    @default(false)
+  shareCode String?    @unique
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 

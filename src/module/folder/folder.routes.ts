@@ -6,7 +6,12 @@ import { createFolderSchema, updateFolderSchema } from "./folder.validation";
 
 const folderRouter = Router();
 
-// 🛡️ All folder endpoints require authentication
+// 🌐 PUBLIC ROUTE: Anyone with shareCode can view a shared folder
+folderRouter.get("/share/:shareCode", (req, res) =>
+  folderController.getPublic(req, res)
+);
+
+// 🛡️ All folder endpoints below require authentication
 folderRouter.use(authenticate);
 
 // 1. Create Folder
@@ -27,5 +32,9 @@ folderRouter.patch("/:id", validate(updateFolderSchema), (req, res) =>
 
 // 5. Delete Folder
 folderRouter.delete("/:id", (req, res) => folderController.delete(req, res));
+
+// 🌐 6. Share / Unshare Entire Folder
+folderRouter.post("/:id/share", (req, res) => folderController.share(req, res));
+folderRouter.post("/:id/unshare", (req, res) => folderController.unshare(req, res));
 
 export default folderRouter;

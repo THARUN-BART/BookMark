@@ -1,4 +1,5 @@
 import { Router } from "express";
+import multer from "multer";
 import { bookmarkController } from "./bookmark.controller";
 import { authenticate } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
@@ -8,6 +9,11 @@ import {
   shareWithUserSchema,
   previewUrlSchema,
 } from "./bookmark.validation";
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, 
+});
 
 const bookmarkRouter = Router();
 
@@ -32,9 +38,24 @@ bookmarkRouter.get("/shared-with-me", (req, res) =>
   bookmarkController.getSharedWithMe(req, res)
 );
 
+// 📊 Dashboard stats for logged-in user
+bookmarkRouter.get("/stats", (req, res) =>
+  bookmarkController.getStats(req, res)
+);
+
 // 🗑️ Fetch soft-deleted bookmarks in trash
 bookmarkRouter.get("/trash", (req, res) =>
   bookmarkController.getTrash(req, res)
+);
+
+// 📤 Export bookmarks (CSV or Chrome HTML)
+bookmarkRouter.get("/export", (req, res) =>
+  bookmarkController.export(req, res)
+);
+
+// 📥 Import bookmarks from uploaded HTML or CSV file
+bookmarkRouter.post("/import", upload.single("file"), (req, res) =>
+  bookmarkController.import(req, res)
 );
 
 // 📄 Fetch single bookmark by ID

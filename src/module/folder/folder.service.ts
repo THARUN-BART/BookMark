@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import type { CreateFolderDto, UpdateFolderDto } from "./folder.dto";
 import { folderRepo } from "./folder.repository";
 
@@ -43,6 +44,33 @@ class FolderService {
     await this.getById(id, userId);
     await folderRepo.deleteFolder(id, userId);
     return { message: "Folder deleted successfully. Bookmarks inside were moved to root." };
+  }
+
+  // 🌐 SHARE ENTIRE FOLDER
+  async share(id: string, userId: string) {
+    await this.getById(id, userId);
+    const shareCode = crypto.randomBytes(4).toString("hex");
+    await folderRepo.shareFolder(id, userId, shareCode);
+
+    return {
+      message: "Folder is now public",
+      shareCode,
+      shareUrl: `/api/folders/share/${shareCode}`,
+    };
+  }
+
+  async unshare(id: string, userId: string) {
+    await this.getById(id, userId);
+    await folderRepo.unshareFolder(id, userId);
+    return { message: "Folder is now private" };
+  }
+
+  async getPublicFolder(shareCode: string) {
+    const folder = await folderRepo.findPublicByShareCode(shareCode);
+    if (!folder) {
+      throw new Error("Shared folder not found or is private");
+    }
+    return folder;
   }
 }
 

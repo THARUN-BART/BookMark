@@ -8,8 +8,21 @@ import type {
 import { bookmarkRepo } from "./bookmark.repository";
 import { getOrSetCache, invalidateCache } from "../../utils/cache";
 import { scrapeUrlMetadata } from "../../utils/scraper";
+import {
+  bookmarksToCsv,
+  bookmarksToHtml,
+  parseCsvBookmarks,
+  parseHtmlBookmarks,
+} from "../../utils/bookmarkIO";
 
 class BookmarkService {
+  private async invalidateUserCache(userId: string) {
+    await Promise.all([
+      invalidateCache(`bookmarks:${userId}`),
+      invalidateCache(`stats:${userId}`),
+    ]);
+  }
+
   // 1. CREATE BOOKMARK (Auto-scrapes missing metadata)
   async create(userId: string, dto: CreateBookmarkDto) {
     const needsScrape = !dto.title || !dto.description || !dto.favicon || !dto.previewImage;
@@ -24,7 +37,7 @@ class BookmarkService {
     };
 
     const bookmark = await bookmarkRepo.createBookmark(userId, payload);
-    await invalidateCache(`bookmarks:${userId}`);
+    await this.invalidateUserCache(userId);
     return bookmark;
   }
 
@@ -67,6 +80,13 @@ class BookmarkService {
     return bookmarkRepo.fetchTrash(userId);
   }
 
+  // 2c. GET DASHBOARD STATS (Cached in Redis for 15 minutes)
+  async getStats(userId: string) {
+    return getOrSetCache(`stats:${userId}`, 900, () => {
+      return bookmarkRepo.fetchStats(userId);
+    });
+  }
+
   // 3. GET SINGLE BOOKMARK BY ID
   async getById(id: string, userId: string) {
     const bookmark = await bookmarkRepo.findById(id, userId);
@@ -80,7 +100,7 @@ class BookmarkService {
   async update(id: string, userId: string, dto: UpdateBookmarkDto) {
     await this.getById(id, userId);
     await bookmarkRepo.updateBookmark(id, userId, dto);
-    await invalidateCache(`bookmarks:${userId}`);
+    await this.invalidateUserCache(userId);
     return bookmarkRepo.findById(id, userId);
   }
 
@@ -88,7 +108,7 @@ class BookmarkService {
   async softDelete(id: string, userId: string) {
     await this.getById(id, userId);
     await bookmarkRepo.deleteBookmark(id, userId);
-    await invalidateCache(`bookmarks:${userId}`);
+    await this.invalidateUserCache(userId);
     return { message: "Bookmark moved to trash successfully" };
   }
 
@@ -98,7 +118,7 @@ class BookmarkService {
     if (result.count === 0) {
       throw new Error("Bookmark not found in trash");
     }
-    await invalidateCache(`bookmarks:${userId}`);
+    await this.invalidateUserCache(userId);
     return { message: "Bookmark restored successfully" };
   }
 
@@ -108,7 +128,7 @@ class BookmarkService {
     if (result.count === 0) {
       throw new Error("Bookmark not found");
     }
-    await invalidateCache(`bookmarks:${userId}`);
+    await this.invalidateUserCache(userId);
     return { message: "Bookmark permanently deleted" };
   }
 
@@ -193,6 +213,46 @@ class BookmarkService {
   // 🤝 14. GET BOOKMARKS SHARED WITH ME
   async getSharedWithMe(userId: string) {
     return bookmarkRepo.fetchSharedWithMe(userId);
+  }
+
+  // 📤 15. EXPORT BOOKMARKS (CSV or Chrome HTML)
+  async exportBookmarks(userId: string, format: "csv" | "html" = "csv") {
+    const bookmarks = await bookmarkRepo.fetchAllForExport(userId);
+
+    if (format === "html") {
+      return {
+        contentType: "text/html; charset=utf-8",
+        filename: "bookmarks.html",
+        content: bookmarksToHtml(bookmarks),
+      };
+    }
+
+    return {
+      contentType: "text/csv; charset=utf-8",
+      filename: "bookmarks.csv",
+      content: bookmarksToCsv(bookmarks),
+    };
+  }
+
+  // 📥 16. IMPORT BOOKMARKS (from uploaded HTML or CSV file)
+  async importBookmarks(userId: string, fileBuffer: Buffer, filename: string, mimetype: string) {
+    const rawText = fileBuffer.toString("utf-8");
+    const isHtml =
+      mimetype.includes("html") || filename.toLowerCase().endsWith(".html") || rawText.trimStart().startsWith("<");
+
+    const items = isHtml ? parseHtmlBookmarks(rawText) : parseCsvBookmarks(rawText);
+
+    if (items.length === 0) {
+      throw new Error("No valid bookmarks found in the uploaded file");
+    }
+
+    const result = await bookmarkRepo.bulkCreateBookmarks(userId, items);
+    await this.invalidateUserCache(userId);
+
+    return {
+      message: `Successfully imported ${result.count} bookmarks`,
+      importedCount: result.count,
+    };
   }
 }
 

@@ -62,6 +62,16 @@ class BookmarkController {
     }
   }
 
+  // 2c. GET /api/bookmarks/stats
+  async getStats(req: Request, res: Response) {
+    try {
+      const stats = await bookmarkService.getStats(req.user!.id);
+      return res.status(200).json({ success: true, data: stats });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
   // 3. GET /api/bookmarks/:id
   async getById(req: Request, res: Response) {
     try {
@@ -188,6 +198,40 @@ class BookmarkController {
       const userId = req.user!.id;
       const bookmarks = await bookmarkService.getSharedWithMe(userId);
       return res.status(200).json({ success: true, count: bookmarks.length, data: bookmarks });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  // 📤 14. GET /api/bookmarks/export?format=csv|html
+  async export(req: Request, res: Response) {
+    try {
+      const userId = req.user!.id;
+      const format = req.query.format === "html" ? "html" : "csv";
+      const file = await bookmarkService.exportBookmarks(userId, format);
+
+      res.setHeader("Content-Type", file.contentType);
+      res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+      return res.status(200).send(file.content);
+    } catch (error: any) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  // 📥 15. POST /api/bookmarks/import (multipart/form-data file)
+  async import(req: Request, res: Response) {
+    try {
+      const userId = req.user!.id;
+      if (!req.file) {
+        return res.status(400).json({ success: false, message: "Please upload an HTML or CSV file" });
+      }
+      const result = await bookmarkService.importBookmarks(
+        userId,
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype
+      );
+      return res.status(201).json({ success: true, ...result });
     } catch (error: any) {
       return res.status(400).json({ success: false, message: error.message });
     }
