@@ -6,6 +6,7 @@ import {
   createBookmarkSchema,
   updateBookmarkSchema,
   shareWithUserSchema,
+  previewUrlSchema,
 } from "./bookmark.validation";
 
 const bookmarkRouter = Router();
@@ -38,6 +39,11 @@ bookmarkRouter.get("/trash", (req, res) =>
 
 // 📄 Fetch single bookmark by ID
 bookmarkRouter.get("/:id", (req, res) => bookmarkController.getById(req, res));
+
+// 🔍 Preview URL metadata without saving
+bookmarkRouter.post("/preview", validate(previewUrlSchema), (req, res) =>
+  bookmarkController.preview(req, res)
+);
 
 // ➕ Create bookmark
 bookmarkRouter.post("/", validate(createBookmarkSchema), (req, res) =>

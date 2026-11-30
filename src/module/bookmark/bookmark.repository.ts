@@ -7,7 +7,7 @@ class BookmarkRepository {
     return prisma.bookmark.create({
       data: {
         url: data.url,
-        title: data.title,
+        title: data.title ?? data.url,
         description: data.description,
         favicon: data.favicon,
         previewImage: data.previewImage,

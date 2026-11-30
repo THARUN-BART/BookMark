@@ -1,6 +1,6 @@
 export interface CreateBookmarkDto {
   url: string;
-  title: string;
+  title?: string;
   description?: string;
   favicon?: string;
   previewImage?: string;

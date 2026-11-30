@@ -7,13 +7,37 @@ import type {
 } from "./bookmark.dto";
 import { bookmarkRepo } from "./bookmark.repository";
 import { getOrSetCache, invalidateCache } from "../../utils/cache";
+import { scrapeUrlMetadata } from "../../utils/scraper";
 
 class BookmarkService {
-  // 1. CREATE BOOKMARK
+  // 1. CREATE BOOKMARK (Auto-scrapes missing metadata)
   async create(userId: string, dto: CreateBookmarkDto) {
-    const bookmark = await bookmarkRepo.createBookmark(userId, dto);
+    const needsScrape = !dto.title || !dto.description || !dto.favicon || !dto.previewImage;
+    const scraped = needsScrape ? await scrapeUrlMetadata(dto.url) : {};
+
+    const payload: CreateBookmarkDto = {
+      ...dto,
+      title: dto.title || scraped.title || new URL(dto.url).hostname,
+      description: dto.description || scraped.description,
+      favicon: dto.favicon || scraped.favicon,
+      previewImage: dto.previewImage || scraped.previewImage,
+    };
+
+    const bookmark = await bookmarkRepo.createBookmark(userId, payload);
     await invalidateCache(`bookmarks:${userId}`);
     return bookmark;
+  }
+
+  // 1b. PREVIEW URL METADATA (Without saving)
+  async previewUrl(url: string) {
+    const metadata = await scrapeUrlMetadata(url);
+    return {
+      url,
+      title: metadata.title || new URL(url).hostname,
+      description: metadata.description ?? null,
+      favicon: metadata.favicon ?? null,
+      previewImage: metadata.previewImage ?? null,
+    };
   }
 
   // 2. GET ALL BOOKMARKS (Search, Filter, Sort, Pagination, Redis Caching)

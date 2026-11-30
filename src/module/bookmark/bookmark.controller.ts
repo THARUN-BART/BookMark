@@ -13,6 +13,16 @@ class BookmarkController {
     }
   }
 
+  // 1b. POST /api/bookmarks/preview
+  async preview(req: Request, res: Response) {
+    try {
+      const data = await bookmarkService.previewUrl(req.body.url);
+      return res.status(200).json({ success: true, data });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
   // 2. GET /api/bookmarks (Search, Filter, Sort, Pagination)
   async getAll(req: Request, res: Response) {
     try {
