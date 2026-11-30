@@ -31,6 +31,11 @@ bookmarkRouter.get("/shared-with-me", (req, res) =>
   bookmarkController.getSharedWithMe(req, res)
 );
 
+// 🗑️ Fetch soft-deleted bookmarks in trash
+bookmarkRouter.get("/trash", (req, res) =>
+  bookmarkController.getTrash(req, res)
+);
+
 // 📄 Fetch single bookmark by ID
 bookmarkRouter.get("/:id", (req, res) => bookmarkController.getById(req, res));
 

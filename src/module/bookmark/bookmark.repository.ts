@@ -28,45 +28,83 @@ class BookmarkRepository {
     });
   }
 
-  // 2. FETCH ALL (Search title/URL + Filter folder/tag/favorite + Sort)
+  // 2. FETCH ALL (Search title/URL + Filter folder/tag/favorite + Sort + Pagination)
   async fetchBookmarks(userId: string, filter?: BookmarkFilterDto) {
+    const page = Math.max(1, filter?.page || 1);
+    const limit = Math.min(50, Math.max(1, filter?.limit || 10));
+    const skip = (page - 1) * limit;
+
+    const where = {
+      userId,
+      deletedAt: null,
+
+      // 🔍 Search title OR URL (Case-insensitive)
+      ...(filter?.search && {
+        OR: [
+          { title: { contains: filter.search, mode: "insensitive" as const } },
+          { url: { contains: filter.search, mode: "insensitive" as const } },
+        ],
+      }),
+
+      // 📂 Filter by folder
+      ...(filter?.folderId && { folderId: filter.folderId }),
+
+      // 🏷️ Filter by tag
+      ...(filter?.tagId && {
+        tags: {
+          some: { id: filter.tagId },
+        },
+      }),
+
+      // ⭐ Filter by favorite
+      ...(filter?.isFavorite !== undefined && { isFavorite: filter.isFavorite }),
+    };
+
+    const [bookmarks, total] = await Promise.all([
+      prisma.bookmark.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          folder: { select: { id: true, name: true } },
+          tags: { select: { id: true, name: true } },
+          shares: {
+            include: {
+              sharedWith: { select: { id: true, name: true, email: true } },
+            },
+          },
+        },
+        orderBy: {
+          [filter?.sortBy || "createdAt"]: filter?.order || "desc",
+        },
+      }),
+      prisma.bookmark.count({ where }),
+    ]);
+
+    return {
+      bookmarks,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  // 2b. FETCH TRASH (Soft-deleted bookmarks)
+  async fetchTrash(userId: string) {
     return prisma.bookmark.findMany({
       where: {
         userId,
-        deletedAt: null,
-
-        // 🔍 Search title OR URL (Case-insensitive)
-        ...(filter?.search && {
-          OR: [
-            { title: { contains: filter.search, mode: "insensitive" } },
-            { url: { contains: filter.search, mode: "insensitive" } },
-          ],
-        }),
-
-        // 📂 Filter by folder
-        ...(filter?.folderId && { folderId: filter.folderId }),
-
-        // 🏷️ Filter by tag
-        ...(filter?.tagId && {
-          tags: {
-            some: { id: filter.tagId },
-          },
-        }),
-
-        // ⭐ Filter by favorite
-        ...(filter?.isFavorite !== undefined && { isFavorite: filter.isFavorite }),
+        deletedAt: { not: null },
       },
       include: {
         folder: { select: { id: true, name: true } },
         tags: { select: { id: true, name: true } },
-        shares: {
-          include: {
-            sharedWith: { select: { id: true, name: true, email: true } },
-          },
-        },
       },
       orderBy: {
-        [filter?.sortBy || "createdAt"]: filter?.order || "desc",
+        deletedAt: "desc",
       },
     });
   }

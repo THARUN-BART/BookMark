@@ -28,6 +28,8 @@ export interface BookmarkFilterDto {
   isFavorite?: boolean;
   sortBy?: "createdAt" | "title";
   order?: "asc" | "desc";
+  page?: number;
+  limit?: number;
 }
 
 export interface ShareWithUserDto {

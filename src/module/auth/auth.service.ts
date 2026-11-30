@@ -167,6 +167,15 @@ class AuthService {
         message: "Password reset OTP has been sent to your email.",
         };
     }
+
+    // 6. GET CURRENT USER PROFILE
+    async getProfile(userId: string) {
+        const user = await authrepo.findById(userId);
+        if (!user) {
+            throw new Error("User not found");
+        }
+        return user;
+    }
 }
 
 export const authService=new AuthService();

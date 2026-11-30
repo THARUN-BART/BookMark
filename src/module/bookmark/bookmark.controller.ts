@@ -13,7 +13,7 @@ class BookmarkController {
     }
   }
 
-  // 2. GET /api/bookmarks (Search, Filter, Sort)
+  // 2. GET /api/bookmarks (Search, Filter, Sort, Pagination)
   async getAll(req: Request, res: Response) {
     try {
       const userId = req.user!.id;
@@ -27,10 +27,26 @@ class BookmarkController {
             : undefined,
         sortBy: req.query.sortBy as "createdAt" | "title" | undefined,
         order: req.query.order as "asc" | "desc" | undefined,
+        page: req.query.page ? Number(req.query.page) : 1,
+        limit: req.query.limit ? Number(req.query.limit) : 10,
       };
 
-      const bookmarks = await bookmarkService.getAll(userId, filter);
-      return res.status(200).json({ success: true, count: bookmarks.length, data: bookmarks });
+      const result = await bookmarkService.getAll(userId, filter);
+      return res.status(200).json({
+        success: true,
+        data: result.bookmarks,
+        pagination: result.pagination,
+      });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  // 2b. GET /api/bookmarks/trash
+  async getTrash(req: Request, res: Response) {
+    try {
+      const trash = await bookmarkService.getTrash(req.user!.id);
+      return res.status(200).json({ success: true, count: trash.length, data: trash });
     } catch (error: any) {
       return res.status(400).json({ success: false, message: error.message });
     }

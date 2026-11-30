@@ -16,23 +16,31 @@ class BookmarkService {
     return bookmark;
   }
 
-  // 2. GET ALL BOOKMARKS (Search, Filter, Sort, Redis Caching)
+  // 2. GET ALL BOOKMARKS (Search, Filter, Sort, Pagination, Redis Caching)
   async getAll(userId: string, filter?: BookmarkFilterDto) {
-    // If user is searching or applying filters, bypass cache and query DB directly
+    const isDefaultPage = (!filter?.page || filter.page === 1) && (!filter?.limit || filter.limit === 10);
+
+    // If user is searching, filtering, sorting, or on page > 1, bypass cache and query DB directly
     if (
       filter?.search ||
       filter?.folderId ||
       filter?.tagId ||
       filter?.isFavorite !== undefined ||
-      filter?.sortBy
+      filter?.sortBy ||
+      !isDefaultPage
     ) {
       return bookmarkRepo.fetchBookmarks(userId, filter);
     }
 
-    // Default bookmark feed: Cached in Redis for 1 hour (3600 seconds)
+    // Default bookmark feed (page 1, limit 10): Cached in Redis for 1 hour (3600 seconds)
     return getOrSetCache(`bookmarks:${userId}`, 3600, () => {
       return bookmarkRepo.fetchBookmarks(userId, filter);
     });
+  }
+
+  // 2b. GET TRASH BIN
+  async getTrash(userId: string) {
+    return bookmarkRepo.fetchTrash(userId);
   }
 
   // 3. GET SINGLE BOOKMARK BY ID

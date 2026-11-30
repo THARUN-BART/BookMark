@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authController } from "./auth.controller";
 import { validate } from "../../middlewares/validate";
+import { authenticate } from "../../middlewares/auth";
 import { rateLimiter } from "../../middlewares/rateLimiter";
 import {
   registerSchema,
@@ -23,5 +24,6 @@ authRouter.post("/login", validate(loginSchema), (req, res) => authController.lo
 authRouter.post("/logout", (req, res) => authController.logout(req, res));
 authRouter.post("/forgot-password", validate(forgotPasswordSchema), (req, res) => authController.forgotPassword(req, res));
 authRouter.post("/reset-password", validate(resetPasswordSchema), (req, res) => authController.resetPassword(req, res));
+authRouter.get("/me", authenticate, (req, res) => authController.me(req, res));
 
 export default authRouter;

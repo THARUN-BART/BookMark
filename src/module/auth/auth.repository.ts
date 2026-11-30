@@ -36,6 +36,19 @@ class AuthRepository {
         data: { password: passwordHash },
       });
     }
+    async findById(id: string) {
+      return prisma.user.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          age: true,
+          verified: true,
+          createdAt: true,
+        },
+      });
+    }
 }
 
 export const authrepo=new AuthRepository();
